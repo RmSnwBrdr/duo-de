@@ -13,8 +13,8 @@ Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>
 ---
  base.mk                                           |  4 +++-
  surface-sdk/camera/Android.bp                     |  9 +++++++++
- .../camera/default-permissions-surfacecamera.xml  | 15 +++++++++++++++
- 3 files changed, 27 insertions(+), 1 deletion(-)
+ .../camera/default-permissions-surfacecamera.xml  | 24 ++++++++++++++++++++
+ 3 files changed, 36 insertions(+), 1 deletion(-)
  create mode 100644 surface-sdk/camera/Android.bp
  create mode 100644 surface-sdk/camera/default-permissions-surfacecamera.xml
 
@@ -51,7 +51,7 @@ new file mode 100644
 index 0000000..6a1012d
 --- /dev/null
 +++ b/surface-sdk/camera/default-permissions-surfacecamera.xml
-@@ -0,0 +1,15 @@
+@@ -0,0 +1,24 @@
 +<?xml version="1.0" encoding="utf-8"?>
 +<!--
 +    Runtime permissions granted to Surface Camera (SurfaceCamera, vendor partition) on first boot, as the stock Surface Duo ROM does, so a fresh
@@ -59,6 +59,15 @@ index 0000000..6a1012d
 +-->
 +<exceptions>
 +    <exception package="com.microsoft.surface.camera.v2">
++        <permission name="android.permission.CAMERA" fixed="false" />
++        <permission name="android.permission.RECORD_AUDIO" fixed="false" />
++        <permission name="android.permission.READ_MEDIA_IMAGES" fixed="false" />
++        <permission name="android.permission.READ_MEDIA_VIDEO" fixed="false" />
++        <permission name="android.permission.READ_EXTERNAL_STORAGE" fixed="false" />
++        <permission name="android.permission.WRITE_EXTERNAL_STORAGE" fixed="false" />
++    </exception>
++    <!-- Surface Duo 1 ships the camera as com.microsoft.surface.camera (no .v2 suffix). -->
++    <exception package="com.microsoft.surface.camera">
 +        <permission name="android.permission.CAMERA" fixed="false" />
 +        <permission name="android.permission.RECORD_AUDIO" fixed="false" />
 +        <permission name="android.permission.READ_MEDIA_IMAGES" fixed="false" />
