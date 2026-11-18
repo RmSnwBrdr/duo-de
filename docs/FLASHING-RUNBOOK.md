@@ -1,6 +1,8 @@
 # DUO-DE flashing runbook: Surface Duo 2 (primary) and Surface Duo 1
 
-Target release: **v2026.10.28** (Android 16, AOSP `android-16.0.0_r4`, GApps variant).
+Target release: **v2026.11.18** (Android 16, AOSP `android-16.0.0_r4`, GApps variant, `user` build).
+Revised 2026-11-18 for that release; both published checksums below were re-verified against the
+downloaded image on that date.
 Written for a device coming from Microsoft's final stock firmware. Every command below was taken
 from the project README, the maintainers' OTA notes (`tools/ota/README.md`) and the linked
 discussions; nothing here is invented, but none of it has been run on your specific unit, so read
@@ -46,18 +48,18 @@ update first.
    `fastbootd`, which the partition commands need. On Windows also install the Google USB driver.
 3. **The DUO-DE image**:
    ```
-   wget https://github.com/Archfx/duo-de/releases/download/v2026.10.28/aosp-arm64-ab-gapps-16.0-20261028.img.xz
+   wget https://github.com/Archfx/duo-de/releases/download/v2026.11.18/aosp-arm64-ab-gapps-16.0-20261118.img.xz
    ```
    Verify before extracting. Expected values are in this repository's `config/ota.json`:
    ```
-   sha256sum aosp-arm64-ab-gapps-16.0-20261028.img.xz
-   # e00091a520243b4d0646712832e96d3388a5a707d06be35627602d802ad6be09
-   xz -d -k aosp-arm64-ab-gapps-16.0-20261028.img.xz
-   sha256sum aosp-arm64-ab-gapps-16.0-20261028.img
-   # 294089565b68c8ca652ee263558704775bc0b054d3cf541e74ef83d9965fd28b
+   sha256sum aosp-arm64-ab-gapps-16.0-20261118.img.xz
+   # 7f0e8f2afdff78c1d605fdc10c0465eacc6a3e378740dbc909124997a8ac61ce
+   xz -d -k aosp-arm64-ab-gapps-16.0-20261118.img.xz
+   sha256sum aosp-arm64-ab-gapps-16.0-20261118.img
+   # e122741b5b61b1e9ec84a6a481749f620fcc2c09570b888a0616327e9c7cd18c
    ```
    (Windows: 7-Zip extracts `.xz`; `certutil -hashfile <file> SHA256` prints the hash.)
-   The vanilla (no Google apps) variant is `aosp-arm64-ab-vanilla-16.0-20261028.img.xz`; its hashes
+   The vanilla (no Google apps) variant is `aosp-arm64-ab-vanilla-16.0-20261118.img.xz`; its hashes
    are in the same file.
 
 ### 1.3 On the phone
@@ -137,7 +139,7 @@ maintainers' fix (discussion 36) is to also delete `system_ext_a`, `system_ext_b
 
 Flash and wipe:
 ```
-fastboot flash system aosp-arm64-ab-gapps-16.0-20261028.img
+fastboot flash system aosp-arm64-ab-gapps-16.0-20261118.img
 fastboot -w
 fastboot reboot
 ```
@@ -153,7 +155,7 @@ Do **not** OTA from A14 or A15 to A16; the A14 to A15 OTA bricked a Duo 1 (issue
 notes require a manual flash for this transition. Back up, then:
 ```
 adb reboot fastboot
-fastboot flash system aosp-arm64-ab-gapps-16.0-20261028.img
+fastboot flash system aosp-arm64-ab-gapps-16.0-20261118.img
 fastboot -w
 fastboot reboot
 ```
@@ -189,15 +191,30 @@ Partitions are already laid out from the earlier install, so no deletes are need
 5. Quick settings: edit the panel and add the **Active Screen** tile. It cycles Automatic, Left,
    Both, Right.
 6. When asked which app should handle system updates, choose **PHH Treble Updater, always**.
+7. Peek notifications (new in v2026.11.18): after a clean flash with `fastboot -w` the posture
+   service is granted notification-listener access automatically. If the Peek clock shows no
+   notification icons, grant it by hand:
+   ```
+   adb shell cmd notification allow_listener com.thain.duo/.PeekNotificationListenerService
+   ```
+   The listener only reads each notification's app icon and a per-app count; it does not read
+   content and has no network code. Peek can be switched off in the DUO-DE settings.
 
-### 5.1 Known issues at v2026.10.28 you should expect
+### 5.1 Known issues at v2026.11.18 you should expect
 
 - Play Integrity fails even the Basic verdict (issue 254). Banking apps and Google Wallet tap-to-pay
   are unreliable or refused. There is no fix on the way.
 - Only the right screen's light and proximity sensors are used (issue 298).
-- SIM support is described as "spotty" by the maintainers; eSIM does not work.
-- The floating-windows option was reported missing from Home settings on this build.
-- Peek mode flickers while the device is closed.
+- SIM support is described as "spotty" by the maintainers; eSIM does not work. Outgoing calls
+  dropping and SMS failing in both directions were reported on a Duo 2 with the Oct 28 build
+  (issue 303, open, no fix; installing the IMS APK registered IMS but did not restore calls).
+  Do not move your only SIM to this phone until you have tested calls and texts.
+- Standby battery drain on the Duo 2 is still reported after a clean install (issue 130, reopened
+  Nov 17). The maintainers say there is little more they can do for now.
+- The ultrawide camera is not recognised on the Duo 2 (discussion 302); 1x and 2x work.
+- Freeform window snapping (new) does not re-snap to the same target until the window is moved.
+- The fingerprint HAL retry limit is new in this build; the maintainers ask for reports if a working
+  sensor stops responding. Enrol a finger and test unlock after a reboot.
 - System dialogs can land on the hinge.
 
 ### 5.2 Duo 1 specifics
@@ -207,7 +224,11 @@ Partitions are already laid out from the earlier install, so no deletes are need
   ```
   adb shell cmd package install-existing com.microsoft.surface.camera
   ```
-- Play Store crashing the system on app install or update (issue 273) is fixed in v2026.10.28;
+- The camera lines above are still present in the v2026.11.18 image (`phh-on-data.sh` lines 50
+  and 55), so the workaround is still needed. A separate test build,
+  `v2026.11.09-test-surface-camera-fix`, exists for Duo 1 testers.
+- Screen lock does not engage when closing a Duo 1 (issue 305, open).
+- Play Store crashing the system on app install or update (issue 273) was fixed in v2026.10.28;
   do not use v2026.10.23 on a Duo 1.
 - No pen charging options apply.
 - Fingerprint is listed as "should work"; one reporter found the option missing on v2026.10.23.
@@ -223,9 +244,12 @@ Partitions are already laid out from the earlier install, so no deletes are need
 
 ### 5.4 ADB after flashing
 
-The build is `userdebug`. A boot script (`rw-system.sh`, from the inherited "securize" patch) sets
-`ro.adb.secure=1` at every boot, so a new computer should get the usual authorization prompt on the
-phone. Confirm it once:
+From v2026.11.18 the build is `user`, not `userdebug` (`build.sh` now lunches `-bp2a-user`).
+Verified in the shipped image: `/system/build.prop` carries `ro.build.type=user`,
+`ro.build.tags=release-keys`, `ro.debuggable=0`, `ro.secure=1` and `ro.adb.secure=1`. ADB host
+authorization is therefore set at build time, and the `rw-system.sh` boot script still sets the
+same values at runtime as a second layer. Consequences: `adb root` is not available, and USB
+debugging has to be enabled in Developer options before `adb` works at all. Confirm once:
 ```
 adb shell getprop ro.adb.secure     # expect 1
 ```
@@ -241,6 +265,8 @@ when you are using it. See fork issue 1.
   with your exact flavour (`treble_arm64_bgN` for GApps, `treble_arm64_bvN` for vanilla) is listed.
 - Since v2026.10.23 the updater verifies the SHA-256 of the download and of the written image before
   switching slots. Earlier updaters do not, so the first OTA *from* an older build is unverified.
+  (In v2026.11.18 this check moved from a duo-de patch into the Treble app repository itself; the
+  behaviour is unchanged.)
 - It needs about **4.5 GB free** on `/data`. The new system is written to a slot image under
   `/data/gsi/phh`; the originally flashed `system` partition is never modified.
 - There is **no rollback**. If the new slot does not boot, see section 8.1.
@@ -254,8 +280,10 @@ when you are using it. See fork issue 1.
 
 ```
 adb shell getprop ro.hardware                 # surfaceduo2 or surfaceduo
-adb shell getprop ro.build.display.id         # mainline-userdebug 16 BP4A.251205.006 261028
-adb shell getprop ro.system.build.date.utc    # 1793138610 for v2026.10.28
+adb shell getprop ro.build.display.id         # BP4A.251205.006
+adb shell getprop ro.build.type               # user
+adb shell getprop ro.build.version.incremental  # 261118
+adb shell getprop ro.system.build.date.utc    # 1794927546 for v2026.11.18
 adb shell getprop ro.build.version.security_patch
 adb shell getprop ro.vendor.build.security_patch
 adb shell getprop ro.adb.secure               # expect 1 (see 5.4)
@@ -286,7 +314,7 @@ that encrypt `/data`, so the phone asks for a factory reset on the next boot.
 Option B, reflash the system image:
 ```
 fastboot reboot fastboot
-fastboot -S 128M flash system aosp-arm64-ab-gapps-16.0-20261028.img
+fastboot -S 128M flash system aosp-arm64-ab-gapps-16.0-20261118.img
 fastboot -w
 fastboot reboot
 ```
@@ -344,7 +372,8 @@ doing anything else.
 
 ### Sources
 
-Project README and `tools/ota/README.md`; releases v2026.10.17, v2026.10.23, v2026.10.28;
-discussions 36, 51, 52, 54, 81; issues 66, 76, 134, 135, 136, 172, 200, 210, 254, 273, 298, 301;
+Project README and `tools/ota/README.md`; releases v2026.10.17, v2026.10.23, v2026.10.28,
+v2026.11.18 (image inspected 2026-11-18);
+discussions 36, 51, 52, 54, 81; issues 66, 76, 130, 134, 135, 136, 172, 200, 210, 254, 273, 298, 301, 303, 305; discussion 302;
 Microsoft Surface Duo 2 update history; Microsoft `surface-duo-oss-kernel.msm-5..4` branch
 `surfaceduo2/11/2023.501.541` (`drivers/firmware/surface/pen_charger.c`).
