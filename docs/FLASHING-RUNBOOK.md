@@ -118,11 +118,24 @@ update first.
 
 ### 1.2 Downloads (do these while the phone still works)
 
-1. **Stock recovery image**, from https://support.microsoft.com/en-us/surfacerecoveryimage (select
-   Surface Duo 2 or Surface Duo). Microsoft's own steps are at
-   https://support.microsoft.com/en-us/surface/recover-surface-duo-if-it-won-t-start.
-   It asks for the serial number (Settings, About, or on the SIM tray). Pick the model carefully; a
-   user bricked a unit by mistyping it (discussion 51). Keep the `.zip` unmodified.
+1. **Stock recovery image.** Open https://support.microsoft.com/en-us/surface-recovery-image (it
+   redirects to Microsoft's "Creating and using a USB recovery drive for Surface" article). Scroll
+   to **Download factory recovery files for your Surface device**, sign in with a personal
+   Microsoft account, choose **Surface Duo 2** (or Surface Duo) and enter the serial number
+   (Settings, About, or on the SIM tray). Pick the model carefully; a user bricked a unit by
+   mistyping it (discussion 51). Keep the `.zip` unmodified.
+   - Checked 2026-11-30: the link in Microsoft's own Duo article
+     (`support.microsoft.com/en-us/surfacerecoveryimage`) returns 404. Use the address above.
+   - The download tool was broken for Duo 2 for about a week in September 2025 (Microsoft Q&A
+     5565034). If the product is missing or the download errors, try another browser, a personal
+     rather than work account, and another network before concluding it is gone.
+   - Expected SHA-256 of the Duo 2 `2023.501.541` zip, as recorded by the unofficial LineageOS
+     port (one maintainer's value, not published by Microsoft):
+     `8e695f5e7d4a88ee76d06d4457fd6f203f4c65f35aa0c3e0a87961e24ec5c302`.
+     Check with `certutil -hashfile <file> SHA256` (Windows) or `sha256sum`.
+   - **Do not unlock the bootloader until this file is on your computer.** It is the only
+     supported way back to stock.
+   Microsoft's install steps: https://support.microsoft.com/en-us/surface/recover-surface-duo-if-it-won-t-start
 2. **Android platform-tools** version 34 or newer, from
    https://developer.android.com/tools/releases/platform-tools. Older `fastboot` cannot reach
    `fastbootd`, which the partition commands need. On Windows also install the Google USB driver.
