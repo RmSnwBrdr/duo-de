@@ -1,8 +1,9 @@
 # DUO-DE flashing runbook: Surface Duo 2 (primary) and Surface Duo 1
 
-Target release: **v2026.11.18** (Android 16, AOSP `android-16.0.0_r4`, GApps variant, `user` build).
-Revised 2026-11-18 for that release; both published checksums below were re-verified against the
-downloaded image on that date.
+Target release: **v2026.11.25** (Android 16, AOSP `android-16.0.0_r4`, GApps variant, `user` build).
+Revised 2026-11-30 for that release; both published checksums below were re-verified against the
+downloaded image on that date. If your phone has ever run anything other than retail software,
+read section 1.0 before anything else.
 Written for a device coming from Microsoft's final stock firmware. Every command below was taken
 from the project README, the maintainers' OTA notes (`tools/ota/README.md`) and the linked
 discussions; nothing here is invented, but none of it has been run on your specific unit, so read
@@ -24,6 +25,74 @@ Keep the stock recovery image on your computer before you touch anything.
 
 ## 1. Before you start
 
+### 1.0 Pre-flight: establish what state the phone is in
+
+Do this first on any unit, and treat it as mandatory on a unit that was ever unlocked or ran
+pre-production, engineering, selfhost or Insider software. This runbook assumes a retail phone on
+Microsoft's final retail firmware. A GSI replaces only `system` and inherits everything else, so a
+non-retail kernel, `vendor` or partition layout is inherited too, and nobody upstream has tested
+that combination.
+
+**A. In Android** (USB debugging on):
+```
+adb shell getprop ro.build.fingerprint
+adb shell getprop ro.build.type               # retail: user
+adb shell getprop ro.build.tags               # retail: release-keys
+adb shell getprop ro.build.version.release    # retail final: 12
+adb shell getprop ro.build.version.incremental
+adb shell getprop ro.vendor.build.fingerprint
+adb shell getprop ro.vendor.build.security_patch   # Duo 2 retail final: 2024-10-01
+adb shell getprop ro.boot.verifiedbootstate   # green = locked, orange = unlocked
+adb shell getprop ro.boot.flash.locked        # 1 = locked, 0 = unlocked
+adb shell getprop ro.boot.slot_suffix
+adb shell dumpsys device_policy | grep -i -A2 "owner"
+```
+Settings, About, Build number should read **2023.501.541** on a Duo 2 on final retail firmware.
+
+**B. In the bootloader:**
+```
+adb reboot bootloader
+fastboot getvar unlocked
+fastboot getvar current-slot
+fastboot getvar all 2>&1 | tee duo2-getvar.txt
+fastboot oem device-info          # Qualcomm bootloaders; ignore if "unknown command"
+fastboot reboot
+```
+In the saved output look at: `unlocked`, `secure`, any `critical` unlock line, and for **both**
+slots `slot-successful`, `slot-unbootable` and `slot-retry-count`. Save the file. It is the only
+record of the starting state.
+
+**C. Decide:**
+
+| What you found | What to do |
+|---|---|
+| `user`, `release-keys`, build 2023.501.541, locked | Standard path: sections 1.1 onward. |
+| `user`, `release-keys`, build 2023.501.541, already unlocked | Skip section 3 (do not unlock again, do not relock). Everything else is unchanged. |
+| Anything else: `userdebug` or `eng`, `test-keys` or `dev-keys`, another build number, Android 11 or 13, a vendor patch date other than 2024-10-01, or a slot marked unbootable | **Stop.** Return the phone to retail final firmware with Microsoft's recovery image, following Microsoft's own steps (link in section 1.2; the sideload part of section 8.2 is the same procedure, without the `delete-logical-partition` lines, which are for a phone that already runs DUO-DE). Then repeat A and B before continuing. |
+
+Points specific to a unit with a pre-production history:
+
+- **Prove the way back before you depend on it.** Download the recovery image for this serial
+  number now. If Microsoft's page refuses the serial, stop: that image is the only supported
+  restore path (Microsoft confirms there is no public factory image, fastboot image set or EDL
+  package for the Duo 2). On a unit with unknown history, sideloading the recovery image once
+  *before* flashing DUO-DE is worth the extra wipe: it gives both slots and the `super` layout a
+  known retail state and shows the restore works on this phone.
+- **Recovery signature check.** Stock recovery verifies a sideloaded package against keys baked
+  into the build it came from. A recovery from a test-keys build may reject the retail,
+  release-keys package with a signature error. This is standard Android behaviour; it has not been
+  tested on a Duo. If it happens, do not improvise: note the exact text on screen and stop.
+- **Critical unlock.** If the bootloader reports critical partitions unlocked, bootloader and
+  firmware partitions are writable. Flash nothing except `system`, and only from `fastbootd`.
+- **Management and accounts.** If `dumpsys device_policy` shows a device or profile owner, or
+  Settings lists a work profile or device admin app, remove it before wiping. Remove every Google
+  and work account and the screen lock as well. Factory-reset protection survives `fastboot -w`,
+  and an account you can no longer sign in to will lock you out of the GApps setup wizard.
+- **Do not publish non-retail data.** Property dumps, fingerprints, logs and `getvar all` output
+  from a pre-production build should stay off public issue trackers. A stock baseline or
+  attestation report is only a useful comparison for others if it comes from the retail build.
+- **Do not relock the bootloader** at any point while non-retail or DUO-DE software is installed.
+
 ### 1.1 Firmware floor
 
 | Model | Required | Recommended |
@@ -40,7 +109,9 @@ update first.
 
 ### 1.2 Downloads (do these while the phone still works)
 
-1. **Stock recovery image**, from https://support.microsoft.com/en-us/surface-recovery-image.
+1. **Stock recovery image**, from https://support.microsoft.com/en-us/surfacerecoveryimage (select
+   Surface Duo 2 or Surface Duo). Microsoft's own steps are at
+   https://support.microsoft.com/en-us/surface/recover-surface-duo-if-it-won-t-start.
    It asks for the serial number (Settings, About, or on the SIM tray). Pick the model carefully; a
    user bricked a unit by mistyping it (discussion 51). Keep the `.zip` unmodified.
 2. **Android platform-tools** version 34 or newer, from
@@ -48,18 +119,18 @@ update first.
    `fastbootd`, which the partition commands need. On Windows also install the Google USB driver.
 3. **The DUO-DE image**:
    ```
-   wget https://github.com/Archfx/duo-de/releases/download/v2026.11.18/aosp-arm64-ab-gapps-16.0-20261118.img.xz
+   wget https://github.com/Archfx/duo-de/releases/download/v2026.11.25/aosp-arm64-ab-gapps-16.0-20261125.img.xz
    ```
    Verify before extracting. Expected values are in this repository's `config/ota.json`:
    ```
-   sha256sum aosp-arm64-ab-gapps-16.0-20261118.img.xz
-   # 7f0e8f2afdff78c1d605fdc10c0465eacc6a3e378740dbc909124997a8ac61ce
-   xz -d -k aosp-arm64-ab-gapps-16.0-20261118.img.xz
-   sha256sum aosp-arm64-ab-gapps-16.0-20261118.img
-   # e122741b5b61b1e9ec84a6a481749f620fcc2c09570b888a0616327e9c7cd18c
+   sha256sum aosp-arm64-ab-gapps-16.0-20261125.img.xz
+   # 934bce4313b3c8a23d4a362d02703d4a1797dda26777bf4d8732ab5957442b3a
+   xz -d -k aosp-arm64-ab-gapps-16.0-20261125.img.xz
+   sha256sum aosp-arm64-ab-gapps-16.0-20261125.img
+   # e7eba9f9f2355e8650d7c1e7388664347eb52da75013648e14f3ecdaeb015efc
    ```
    (Windows: 7-Zip extracts `.xz`; `certutil -hashfile <file> SHA256` prints the hash.)
-   The vanilla (no Google apps) variant is `aosp-arm64-ab-vanilla-16.0-20261118.img.xz`; its hashes
+   The vanilla (no Google apps) variant is `aosp-arm64-ab-vanilla-16.0-20261125.img.xz`; its hashes
    are in the same file.
 
 ### 1.3 On the phone
@@ -139,7 +210,7 @@ maintainers' fix (discussion 36) is to also delete `system_ext_a`, `system_ext_b
 
 Flash and wipe:
 ```
-fastboot flash system aosp-arm64-ab-gapps-16.0-20261118.img
+fastboot flash system aosp-arm64-ab-gapps-16.0-20261125.img
 fastboot -w
 fastboot reboot
 ```
@@ -155,7 +226,7 @@ Do **not** OTA from A14 or A15 to A16; the A14 to A15 OTA bricked a Duo 1 (issue
 notes require a manual flash for this transition. Back up, then:
 ```
 adb reboot fastboot
-fastboot flash system aosp-arm64-ab-gapps-16.0-20261118.img
+fastboot flash system aosp-arm64-ab-gapps-16.0-20261125.img
 fastboot -w
 fastboot reboot
 ```
@@ -191,7 +262,7 @@ Partitions are already laid out from the earlier install, so no deletes are need
 5. Quick settings: edit the panel and add the **Active Screen** tile. It cycles Automatic, Left,
    Both, Right.
 6. When asked which app should handle system updates, choose **PHH Treble Updater, always**.
-7. Peek notifications (new in v2026.11.18): after a clean flash with `fastboot -w` the posture
+7. Peek notifications (since v2026.11.18): after a clean flash with `fastboot -w` the posture
    service is granted notification-listener access automatically. If the Peek clock shows no
    notification icons, grant it by hand:
    ```
@@ -200,7 +271,7 @@ Partitions are already laid out from the earlier install, so no deletes are need
    The listener only reads each notification's app icon and a per-app count; it does not read
    content and has no network code. Peek can be switched off in the DUO-DE settings.
 
-### 5.1 Known issues at v2026.11.18 you should expect
+### 5.1 Known issues at v2026.11.25 you should expect
 
 - Play Integrity fails even the Basic verdict (issue 254). Banking apps and Google Wallet tap-to-pay
   are unreliable or refused. There is no fix on the way.
@@ -209,12 +280,22 @@ Partitions are already laid out from the earlier install, so no deletes are need
   dropping and SMS failing in both directions were reported on a Duo 2 with the Oct 28 build
   (issue 303, open, no fix; installing the IMS APK registered IMS but did not restore calls).
   Do not move your only SIM to this phone until you have tested calls and texts.
-- Standby battery drain on the Duo 2 is still reported after a clean install (issue 130, reopened
-  Nov 17). The maintainers say there is little more they can do for now.
+- **OTA is broken on every build before v2026.11.25** (issues 315 and 318: the updater reports "not
+  enough storage" because SELinux blocks the update slot). The fix is in v2026.11.25 but only takes
+  effect once that build is installed, so it has to be flashed by hand. See section 6.
+- Fingerprint can wake and unlock a **closed** Duo 2 (issue 310, open). v2026.11.25 adds a "Touch to
+  unlock anytime" toggle and stops the sensor triggering while asleep; whether closed-unlock is
+  fully gone is not confirmed. Check the toggle after setup and test with the phone closed.
+- Standby drain on the Duo 2: the cause (touch-pen HAL holding a wakelock) was fixed in v2026.11.19
+  and the reporter confirmed about 1 percent per hour or less when closed (issues 306 and 130).
+- The opt-in two-panel mode cannot be switched on in `user` builds: the documented `setprop` is
+  refused (issue 311, open). A settings toggle is planned.
+- One Duo 2 user reported a bootloop after flashing `system_a` directly on v2026.11.19 (issue 130
+  comments). Flash `system` with no slot suffix from `fastbootd`, exactly as section 4 shows.
 - The ultrawide camera is not recognised on the Duo 2 (discussion 302); 1x and 2x work.
-- Freeform window snapping (new) does not re-snap to the same target until the window is moved.
-- The fingerprint HAL retry limit is new in this build; the maintainers ask for reports if a working
-  sensor stops responding. Enrol a finger and test unlock after a reboot.
+- Freeform window snapping does not re-snap to the same target until the window is moved.
+- Fingerprint handling was reworked twice in November (retry limit in v2026.11.18, Android 14-style
+  handling restored in v2026.11.25). Enrol a finger and test unlock after a reboot.
 - System dialogs can land on the hinge.
 
 ### 5.2 Duo 1 specifics
@@ -224,7 +305,7 @@ Partitions are already laid out from the earlier install, so no deletes are need
   ```
   adb shell cmd package install-existing com.microsoft.surface.camera
   ```
-- The camera lines above are still present in the v2026.11.18 image (`phh-on-data.sh` lines 50
+- The camera lines above are still present in the v2026.11.25 image (`phh-on-data.sh` lines 50
   and 55), so the workaround is still needed. A separate test build,
   `v2026.11.09-test-surface-camera-fix`, exists for Duo 1 testers.
 - Screen lock does not engage when closing a Duo 1 (issue 305, open).
@@ -260,6 +341,11 @@ when you are using it. See fork issue 1.
 
 ## 6. OTA updates afterwards
 
+**Status at v2026.11.25:** OTA did not work on earlier builds (issue 315). A phone clean-flashed
+with v2026.11.25 is the first that should be able to take the next OTA; that is untested until
+the next release ships. If the updater fails, update by hand: `adb reboot fastboot`, then
+`fastboot flash system <new image>`, then `fastboot reboot` (no wipe), as the release notes give.
+
 - The Treble updater polls `https://raw.githubusercontent.com/Archfx/duo-de/main-16/config/ota.json`
   and offers an update when the JSON `date` is newer than the installed build date and a variant
   with your exact flavour (`treble_arm64_bgN` for GApps, `treble_arm64_bvN` for vanilla) is listed.
@@ -282,8 +368,8 @@ when you are using it. See fork issue 1.
 adb shell getprop ro.hardware                 # surfaceduo2 or surfaceduo
 adb shell getprop ro.build.display.id         # BP4A.251205.006
 adb shell getprop ro.build.type               # user
-adb shell getprop ro.build.version.incremental  # 261118
-adb shell getprop ro.system.build.date.utc    # 1794927546 for v2026.11.18
+adb shell getprop ro.build.version.incremental  # 261125
+adb shell getprop ro.system.build.date.utc    # 1795531275 for v2026.11.25
 adb shell getprop ro.build.version.security_patch
 adb shell getprop ro.vendor.build.security_patch
 adb shell getprop ro.adb.secure               # expect 1 (see 5.4)
@@ -314,7 +400,7 @@ that encrypt `/data`, so the phone asks for a factory reset on the next boot.
 Option B, reflash the system image:
 ```
 fastboot reboot fastboot
-fastboot -S 128M flash system aosp-arm64-ab-gapps-16.0-20261118.img
+fastboot -S 128M flash system aosp-arm64-ab-gapps-16.0-20261125.img
 fastboot -w
 fastboot reboot
 ```
@@ -373,7 +459,9 @@ doing anything else.
 ### Sources
 
 Project README and `tools/ota/README.md`; releases v2026.10.17, v2026.10.23, v2026.10.28,
-v2026.11.18 (image inspected 2026-11-18);
-discussions 36, 51, 52, 54, 81; issues 66, 76, 130, 134, 135, 136, 172, 200, 210, 254, 273, 298, 301, 303, 305; discussion 302;
+v2026.11.18, v2026.11.19, v2026.11.25 (image inspected 2026-11-30);
+discussions 36, 51, 52, 54, 81; issues 66, 76, 130, 134, 135, 136, 172, 200, 210, 254, 273, 298, 301, 303, 305, 306, 310, 311,
+315, 318; discussion 302; Microsoft "Recover Surface Duo if it won't start" and Microsoft Q&A
+5816582 (no public factory image for Duo 2);
 Microsoft Surface Duo 2 update history; Microsoft `surface-duo-oss-kernel.msm-5..4` branch
 `surfaceduo2/11/2023.501.541` (`drivers/firmware/surface/pen_charger.c`).
