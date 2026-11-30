@@ -49,6 +49,15 @@ adb shell dumpsys device_policy | grep -i -A2 "owner"
 ```
 Settings, About, Build number should read **2023.501.541** on a Duo 2 on final retail firmware.
 
+Accept the "Allow USB debugging?" prompt on the phone before the first command, or `adb` answers
+`device unauthorized`. On Windows PowerShell there is no `grep` or `tee`; use these instead:
+```
+adb shell dumpsys device_policy | findstr /i "owner admin"
+cmd /c "fastboot getvar all > duo2-getvar.txt 2>&1"
+```
+No management is present when the "Enabled Device Admins" list is empty and no line mentions a
+Device Owner or Profile Owner.
+
 **B. In the bootloader:**
 ```
 adb reboot bootloader
