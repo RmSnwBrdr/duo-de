@@ -246,14 +246,20 @@ above do nothing there. That is harmless:
 
 - The GSI ships `/system/system_ext/etc/init/config/skip_mount.cfg` listing `/product` and
   `/system_ext`, so first-stage init never mounts the stock copies whether they exist or not.
-- On that unit `super` had 5.2 GiB free and `system` needed to grow by 2.7 GiB, so the flash fits
-  without deleting anything. The `-cow` leftovers are normal after a completed update.
+- Leaving them in place does **not** work for space, though. On that unit `super` had 5.2 GiB
+  physically free, yet the flash failed with "Not enough space to resize partition": the stock
+  partitions share a group with its own size cap (about half of `super`), and `system` cannot grow
+  to the GSI's 3.8 GiB while stock `product` (3.8 GiB) is still in the group. The `-cow` leftovers
+  sit in a separate group and are normal after a completed update.
 
-So on that layout: skip the deletes and flash. Only if the flash reports "Not enough space" delete
-the `*-cow` partitions by their exact names and retry, then the suffixed `system_ext_X` and
-`product_X` if it still does not fit. If any later step fails with "Not enough space to resize partition", the
-maintainers' fix (discussion 36) is to also delete `system_ext_a`, `system_ext_b`, `product_a`,
-`product_b` and retry.
+So on that layout the deletes that matter are the **suffixed** names for the current slot, for
+example on slot `b`:
+```
+fastboot delete-logical-partition product_b
+fastboot delete-logical-partition system_ext_b
+```
+Confirm with the listing command above that both are gone before flashing. From this point stock
+no longer boots until `super` is restored (section 8.2 or 8.4).
 
 Flash and wipe:
 ```
