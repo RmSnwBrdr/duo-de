@@ -133,8 +133,11 @@ update first.
      port (one maintainer's value, not published by Microsoft):
      `8e695f5e7d4a88ee76d06d4457fd6f203f4c65f35aa0c3e0a87961e24ec5c302`.
      Check with `certutil -hashfile <file> SHA256` (Windows) or `sha256sum`.
-   - **Do not unlock the bootloader until this file is on your computer.** It is the only
-     supported way back to stock.
+   - **Do not delete or flash any partition until you hold either this file or the self-made
+     backup from section 8.4.** Unlocking alone is reversible while the phone is still stock;
+     deleting the stock partitions is not.
+   - If Microsoft's tool will not accept your serial number (for example a non-retail unit) and
+     you cannot get the file any other way, use section 8.4 instead.
    Microsoft's install steps: https://support.microsoft.com/en-us/surface/recover-surface-duo-if-it-won-t-start
 2. **Android platform-tools** version 34 or newer, from
    https://developer.android.com/tools/releases/platform-tools. Older `fastboot` cannot reach
@@ -463,6 +466,88 @@ That is Qualcomm emergency download mode (issue 210, after a failed A15 update).
 runbook; the WOA (Windows on Surface Duo) community has EDL tooling for these devices, and the
 Microsoft recovery image does not apply from EDL. Stop and ask on the project's discussions before
 doing anything else.
+
+### 8.4 Your own stock backup, without Microsoft's recovery image
+
+Use this when you cannot download the recovery image. It copies the stock partitions off the phone
+before DUO-DE is flashed. The backup half was run successfully on one Duo 2 on 2026-11-30. **The
+restore half has not been run**; it is written down so that it exists before it is needed.
+
+It relies on the WOA-Project's headless recovery image for the Duo 2 (TWRP-based, root ADB),
+started in memory with `fastboot boot`, which writes nothing to the phone:
+https://github.com/WOA-Project/SurfaceDuo-Guides/raw/main/Files/surfaceduo2-headless.img
+SHA-256 of the copy inspected for this runbook:
+`d38809648d423b9700e1f2db7d810a9f406b2d0c08f47b9e9461617a5c317bef`. Keep this file next to the
+backup; the restore needs it. Stock fastboot cannot read partitions back on a `user` build.
+
+**Backup** (bootloader already unlocked, phone still stock, about 17 GB and 10 to 20 minutes):
+
+1. Reach the bootloader (power off, hold Volume Down, press Power), then:
+   ```
+   fastboot boot surfaceduo2-headless.img
+   adb devices                      # wait about a minute; expect "recovery"
+   adb shell setenforce 0
+   ```
+   The phone shows a static message and no menu. On Windows the recovery may need the
+   "Android ADB Interface" driver assigned in Device Manager.
+2. Copy. `super` holds everything DUO-DE changes; the rest is insurance and per-device calibration.
+   ```
+   adb pull /dev/block/by-name/super super.img
+   adb pull /dev/block/by-name/vbmeta_system_a vbmeta_system_a.img
+   adb pull /dev/block/by-name/vbmeta_system_b vbmeta_system_b.img
+   adb pull /dev/block/sde sde-firmware.img
+   adb pull /dev/block/sdb sdb-xbl_a.img
+   adb pull /dev/block/sdc sdc-xbl_b.img
+   adb pull /dev/block/sdd sdd.img
+   adb pull /dev/block/sdf sdf-modem-nv.img
+   adb pull /dev/block/by-name/persist persist.img
+   ```
+   Sizes on a 256 GB Duo 2: `super` 15,032,385,536 bytes; `sde` 2,365,587,456; `sdf` and
+   `persist` 33,554,432 each. Check the names first with `adb shell ls -al /dev/block/by-name/`.
+3. Prove the copies are exact. Compare each pair; case does not matter.
+   ```
+   adb shell sha256sum /dev/block/by-name/super /dev/block/sde /dev/block/sdf /dev/block/by-name/persist
+   ```
+   ```
+   Get-FileHash super.img, sde-firmware.img, sdf-modem-nv.img, persist.img      # PowerShell
+   sha256sum super.img sde-firmware.img sdf-modem-nv.img persist.img            # Linux, macOS
+   ```
+   Write the four hashes into a text file beside the images.
+4. Copy the folder to a second drive. Keep it private: it contains identifiers unique to the phone
+   and Microsoft's firmware. Do not commit, upload or share it.
+
+**Restore to stock** (untested; loses all data):
+
+1. Reach the bootloader with the buttons. It lives outside `super` and DUO-DE never touches it, so
+   it is available even when Android does not boot.
+2. Start the same recovery image and write `super` back. On Windows run this from `cmd`, or through
+   `cmd /c` as shown, never through a PowerShell pipe or redirect, which corrupts binary data:
+   ```
+   fastboot boot surfaceduo2-headless.img
+   adb shell setenforce 0
+   cmd /c "adb exec-in dd of=/dev/block/by-name/super bs=4M < super.img"
+   ```
+3. Verify before rebooting. The hash must equal the one recorded at backup time. If it does not,
+   repeat step 2; do not reboot on a mismatch.
+   ```
+   adb shell sync
+   adb shell sha256sum /dev/block/by-name/super
+   ```
+4. Wipe user data, which belongs to DUO-DE and is unreadable by stock, then boot:
+   ```
+   adb reboot bootloader
+   fastboot -w
+   fastboot reboot
+   ```
+   If `fastboot -w` is refused in the bootloader, run `fastboot reboot fastboot` first and repeat it
+   there, or accept the factory-reset prompt stock Android shows on first boot.
+
+Alternative for step 2, also untested: from the bootloader, `fastboot flash super super.img`.
+`fastboot` splits a raw image this large into sparse chunks by itself. Prefer the `dd` route,
+because its result can be hash-checked before the phone is rebooted.
+
+Only `super` needs restoring to undo DUO-DE. Do not write the firmware, `sdf` or `persist` images
+back unless that specific partition is known to be damaged, and never onto a different phone.
 
 ---
 
