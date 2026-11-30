@@ -229,7 +229,29 @@ fastboot delete-logical-partition system_b
 fastboot delete-logical-partition system_a
 ```
 The README is explicit: read each command before you run it. Deleting the wrong slot is how
-people brick these. If any later step fails with "Not enough space to resize partition", the
+people brick these.
+
+**Check the names first.** List what actually exists before deleting anything:
+```
+fastboot getvar snapshot-update-status      # must be "none"; stop on anything else
+fastboot getvar all 2>&1 | findstr /i "is-logical partition-size:system partition-size:product"
+```
+(`grep` instead of `findstr` on Linux or macOS.) On a Duo 2 that reached final firmware by OTA
+(checked on one unit, 2026-11-30) the logical partitions are `system_b`, `system_ext_b`,
+`product_b`, `vendor_b`, `odm_b` plus five `*_b-cow` leftovers from the last update, or the `_a`
+equivalents. There is no `system_ext`, `product` or other-slot `system_a` on that layout. Android
+12L `fastbootd` removes a partition only on an exact name match and answers "Partition deleted"
+either way (`DeletePartitionHandler` in `fastboot/device/commands.cpp`), so the three commands
+above do nothing there. That is harmless:
+
+- The GSI ships `/system/system_ext/etc/init/config/skip_mount.cfg` listing `/product` and
+  `/system_ext`, so first-stage init never mounts the stock copies whether they exist or not.
+- On that unit `super` had 5.2 GiB free and `system` needed to grow by 2.7 GiB, so the flash fits
+  without deleting anything. The `-cow` leftovers are normal after a completed update.
+
+So on that layout: skip the deletes and flash. Only if the flash reports "Not enough space" delete
+the `*-cow` partitions by their exact names and retry, then the suffixed `system_ext_X` and
+`product_X` if it still does not fit. If any later step fails with "Not enough space to resize partition", the
 maintainers' fix (discussion 36) is to also delete `system_ext_a`, `system_ext_b`, `product_a`,
 `product_b` and retry.
 
