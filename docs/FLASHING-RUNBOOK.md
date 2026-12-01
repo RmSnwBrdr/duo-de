@@ -309,11 +309,19 @@ Partitions are already laid out from the earlier install, so no deletes are need
    - Camera: the Oct 2026 builds use the stock Surface Camera as the default camera, so the older
      advice to force Camera2 API or an alternate camera profile is no longer required. Try the
      camera first; only change those toggles if it fails.
-4. Home screen: long-press the desktop, **Home settings**, enable **Allow home screen rotation**
-   (needed for tent and ramp postures) and choose **Tablet Mode Floating Windows** /
-   **Phone Mode Floating Windows** to taste.
-5. Quick settings: edit the panel and add the **Active Screen** tile. It cycles Automatic, Left,
-   Both, Right.
+4. Home screen: nothing to set on v2026.11.25. Older guidance (discussion 81) said to enable
+   **Allow home screen rotation** and the **Tablet / Phone Mode Floating Windows** toggles in Home
+   settings. On this build neither is shown: Launcher3 hides the rotation toggle on tablet-sized
+   displays because rotation is always allowed there (`SettingsActivity`, AOSP 16 r4), and the
+   current Launcher3 patches read the floating-window preferences but add no switches for them
+   (defaults: floating windows on while spanned, off on a single screen).
+5. Quick settings: add the posture tile. In the tile editor it is listed under the app's name,
+   **DUO-DE Posture Processor**; the label changes to **Active Screen** once it is in the panel.
+   If it is hard to find, add it from the computer:
+   ```
+   adb shell cmd statusbar add-tile com.thain.duo/.PostureTileService
+   ```
+   Tapping it cycles Automatic and the manual left, right and both-screens modes.
 6. When asked which app should handle system updates, choose **PHH Treble Updater, always**.
 7. Peek notifications (since v2026.11.18): after a clean flash with `fastboot -w` the posture
    service is granted notification-listener access automatically. If the Peek clock shows no
