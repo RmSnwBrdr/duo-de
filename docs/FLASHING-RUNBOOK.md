@@ -344,9 +344,12 @@ Partitions are already laid out from the earlier install, so no deletes are need
 - **OTA is broken on every build before v2026.11.25** (issues 315 and 318: the updater reports "not
   enough storage" because SELinux blocks the update slot). The fix is in v2026.11.25 but only takes
   effect once that build is installed, so it has to be flashed by hand. See section 6.
-- Fingerprint can wake and unlock a **closed** Duo 2 (issue 310, open). v2026.11.25 adds a "Touch to
-  unlock anytime" toggle and stops the sensor triggering while asleep; whether closed-unlock is
-  fully gone is not confirmed. Check the toggle after setup and test with the phone closed.
+- Fingerprint can wake and unlock a **closed** Duo 2 (issue 310, open). Reproduced on a clean
+  install of v2026.11.25 (2026-11-30): **Touch to unlock anytime** is displayed as off, yet a touch
+  on the sensor unlocks the closed phone. Workaround, confirmed to survive a reboot: Settings,
+  Security, fingerprint settings, turn the toggle **on and then off again**. Afterwards
+  `adb shell settings get secure sfps_performant_auth_enabled_v2` prints `0` and the closed phone
+  stays locked. Do this right after setup, before carrying the phone in a pocket.
 - Standby drain on the Duo 2: the cause (touch-pen HAL holding a wakelock) was fixed in v2026.11.19
   and the reporter confirmed about 1 percent per hour or less when closed (issues 306 and 130).
 - The opt-in two-panel mode cannot be switched on in `user` builds: the documented `setprop` is
