@@ -2,8 +2,7 @@
 
 Target release: **v2026.11.25** (Android 16, AOSP `android-16.0.0_r4`, GApps variant, `user` build).
 Revised 2026-11-30 for that release; both published checksums below were re-verified against the
-downloaded image on that date. If your phone has ever run anything other than retail software,
-read section 1.0 before anything else.
+downloaded image on that date. Run the pre-flight checks in section 1.0 before anything else.
 Written for a device coming from Microsoft's final stock firmware. Every command below was taken
 from the project README, the maintainers' OTA notes (`tools/ota/README.md`) and the linked
 discussions; nothing here is invented, but none of it has been run on your specific unit, so read
@@ -27,27 +26,27 @@ Keep the stock recovery image on your computer before you touch anything.
 
 ### 1.0 Pre-flight: establish what state the phone is in
 
-Do this first on any unit, and treat it as mandatory on a unit that was ever unlocked or ran
-pre-production, engineering, selfhost or Insider software. This runbook assumes a retail phone on
-Microsoft's final retail firmware. A GSI replaces only `system` and inherits everything else, so a
-non-retail kernel, `vendor` or partition layout is inherited too, and nobody upstream has tested
-that combination.
+Do this first on every unit. It matters most for a second-hand phone, one that has been unlocked
+or flashed before, or any phone whose software history you do not know for certain. This runbook
+assumes Microsoft's final stock firmware. A GSI replaces only `system` and inherits everything
+else, so an unexpected kernel, `vendor` or partition layout is inherited too, and nobody upstream
+has tested such a combination.
 
 **A. In Android** (USB debugging on):
 ```
 adb shell getprop ro.build.fingerprint
-adb shell getprop ro.build.type               # retail: user
-adb shell getprop ro.build.tags               # retail: release-keys
-adb shell getprop ro.build.version.release    # retail final: 12
+adb shell getprop ro.build.type               # stock: user
+adb shell getprop ro.build.tags               # stock: release-keys
+adb shell getprop ro.build.version.release    # final stock: 12
 adb shell getprop ro.build.version.incremental
 adb shell getprop ro.vendor.build.fingerprint
-adb shell getprop ro.vendor.build.security_patch   # Duo 2 retail final: 2024-10-01
+adb shell getprop ro.vendor.build.security_patch   # Duo 2 final stock: 2024-10-01
 adb shell getprop ro.boot.verifiedbootstate   # green = locked, orange = unlocked
 adb shell getprop ro.boot.flash.locked        # 1 = locked, 0 = unlocked
 adb shell getprop ro.boot.slot_suffix
 adb shell dumpsys device_policy | grep -i -A2 "owner"
 ```
-Settings, About, Build number should read **2023.501.541** on a Duo 2 on final retail firmware.
+Settings, About, Build number should read **2023.501.541** on a Duo 2 on final stock firmware.
 
 Accept the "Allow USB debugging?" prompt on the phone before the first command, or `adb` answers
 `device unauthorized`. On Windows PowerShell there is no `grep` or `tee`; use these instead:
@@ -77,18 +76,18 @@ record of the starting state.
 |---|---|
 | `user`, `release-keys`, build 2023.501.541, locked | Standard path: sections 1.1 onward. |
 | `user`, `release-keys`, build 2023.501.541, already unlocked | Skip section 3 (do not unlock again, do not relock). Everything else is unchanged. |
-| Anything else: `userdebug` or `eng`, `test-keys` or `dev-keys`, another build number, Android 11 or 13, a vendor patch date other than 2024-10-01, or a slot marked unbootable | **Stop.** Return the phone to retail final firmware with Microsoft's recovery image, following Microsoft's own steps (link in section 1.2; the sideload part of section 8.2 is the same procedure, without the `delete-logical-partition` lines, which are for a phone that already runs DUO-DE). Then repeat A and B before continuing. |
+| Anything else: `userdebug` or `eng`, `test-keys` or `dev-keys`, another build number, Android 11 or 13, a vendor patch date other than 2024-10-01, or a slot marked unbootable | **Stop.** Return the phone to final stock firmware with Microsoft's recovery image, following Microsoft's own steps (link in section 1.2; the sideload part of section 8.2 is the same procedure, without the `delete-logical-partition` lines, which are for a phone that already runs DUO-DE). Then repeat A and B before continuing. |
 
-Points specific to a unit with a pre-production history:
+Points to settle before going further, whatever the table says:
 
-- **Prove the way back before you depend on it.** Download the recovery image for this serial
-  number now. If Microsoft's page refuses the serial, stop: that image is the only supported
-  restore path (Microsoft confirms there is no public factory image, fastboot image set or EDL
-  package for the Duo 2). On a unit with unknown history, sideloading the recovery image once
+- **Prove the way back before you depend on it.** Download the recovery image now (section 1.2).
+  It is the only supported restore path: Microsoft confirms there is no public factory image,
+  fastboot image set or EDL package for the Duo 2. If you cannot get it, make your own backup
+  first (section 8.4). On a phone with unknown history, sideloading the recovery image once
   *before* flashing DUO-DE is worth the extra wipe: it gives both slots and the `super` layout a
-  known retail state and shows the restore works on this phone.
+  known state and shows the restore works on this phone.
 - **Recovery signature check.** Stock recovery verifies a sideloaded package against keys baked
-  into the build it came from. A recovery from a test-keys build may reject the retail,
+  into the build it came from. A recovery from a test-keys build may reject Microsoft's
   release-keys package with a signature error. This is standard Android behaviour; it has not been
   tested on a Duo. If it happens, do not improvise: note the exact text on screen and stop.
 - **Critical unlock.** If the bootloader reports critical partitions unlocked, bootloader and
@@ -97,10 +96,10 @@ Points specific to a unit with a pre-production history:
   Settings lists a work profile or device admin app, remove it before wiping. Remove every Google
   and work account and the screen lock as well. Factory-reset protection survives `fastboot -w`,
   and an account you can no longer sign in to will lock you out of the GApps setup wizard.
-- **Do not publish non-retail data.** Property dumps, fingerprints, logs and `getvar all` output
-  from a pre-production build should stay off public issue trackers. A stock baseline or
-  attestation report is only a useful comparison for others if it comes from the retail build.
-- **Do not relock the bootloader** at any point while non-retail or DUO-DE software is installed.
+- **Do not publish raw device data.** Property dumps, logs and `getvar all` output contain the
+  serial number and other identifiers. Post only the lines a report needs.
+- **Do not relock the bootloader** at any point while anything other than complete stock software
+  is installed.
 
 ### 1.1 Firmware floor
 
@@ -136,8 +135,8 @@ update first.
    - **Do not delete or flash any partition until you hold either this file or the self-made
      backup from section 8.4.** Unlocking alone is reversible while the phone is still stock;
      deleting the stock partitions is not.
-   - If Microsoft's tool will not accept your serial number (for example a non-retail unit) and
-     you cannot get the file any other way, use section 8.4 instead.
+   - If you cannot get the file (the tool has been broken before, and may not offer an image
+     for every unit), use section 8.4 instead.
    Microsoft's install steps: https://support.microsoft.com/en-us/surface/recover-surface-duo-if-it-won-t-start
 2. **Android platform-tools** version 34 or newer, from
    https://developer.android.com/tools/releases/platform-tools. Older `fastboot` cannot reach
@@ -512,9 +511,10 @@ doing anything else.
 
 ### 8.4 Your own stock backup, without Microsoft's recovery image
 
-Use this when you cannot download the recovery image. It copies the stock partitions off the phone
-before DUO-DE is flashed. The backup half was run successfully on one Duo 2 on 2026-11-30. **The
-restore half has not been run**; it is written down so that it exists before it is needed.
+Use this in addition to Microsoft's recovery image, or instead of it when the image cannot be
+downloaded. It copies the stock partitions off the phone before DUO-DE is flashed. The backup half
+has been run successfully on a Duo 2 (2026-11-30). **The restore half has not been run**; it is
+written down so that it exists before it is needed.
 
 It relies on the WOA-Project's headless recovery image for the Duo 2 (TWRP-based, root ADB),
 started in memory with `fastboot boot`, which writes nothing to the phone:
