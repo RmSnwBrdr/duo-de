@@ -345,12 +345,15 @@ Partitions are already laid out from the earlier install, so no deletes are need
 - **OTA is broken on every build before v2026.11.25** (issues 315 and 318: the updater reports "not
   enough storage" because SELinux blocks the update slot). The fix is in v2026.11.25 but only takes
   effect once that build is installed, so it has to be flashed by hand. See section 6.
-- Fingerprint can wake and unlock a **closed** Duo 2 (issue 310, open). Reproduced on a clean
-  install of v2026.11.25 (2026-11-30): **Touch to unlock anytime** is displayed as off, yet a touch
-  on the sensor unlocks the closed phone. Workaround, confirmed to survive a reboot: Settings,
-  Security, fingerprint settings, turn the toggle **on and then off again**. Afterwards
-  `adb shell settings get secure sfps_performant_auth_enabled_v2` prints `0` and the closed phone
-  stays locked. Do this right after setup, before carrying the phone in a pocket.
+- Fingerprint unlocking a **closed** Duo 2 (issue 310, open). On a clean install of v2026.11.25
+  it was seen once, right after first setup, with **Touch to unlock anytime** shown as off. It
+  could not be reproduced afterwards: with the setting cleared
+  (`adb shell settings delete secure sfps_performant_auth_enabled_v2`, reboot) the system writes
+  `0` by itself and the closed phone stays locked, and `ro.hardware` / `ro.boot.hardware` both
+  read `surfaceduo2`. Treat the first sighting as unexplained. After setup, check once:
+  `adb shell settings get secure sfps_performant_auth_enabled_v2` should print `0`, and a closed,
+  locked phone should stay locked when the sensor is touched. If either is not the case, switch
+  the toggle on and off again and report it on issue 310.
 - Standby drain on the Duo 2: the cause (touch-pen HAL holding a wakelock) was fixed in v2026.11.19
   and the reporter confirmed about 1 percent per hour or less when closed (issues 306 and 130).
 - The opt-in two-panel mode cannot be switched on in `user` builds: the documented `setprop` is
