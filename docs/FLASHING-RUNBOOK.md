@@ -231,7 +231,8 @@ fastboot delete-logical-partition system_a
 The README is explicit: read each command before you run it. Deleting the wrong slot is how
 people brick these.
 
-**Check the names first.** List what actually exists before deleting anything:
+**Check the names first** (reported upstream as issue 321). List what actually exists before
+deleting anything:
 ```
 fastboot getvar snapshot-update-status      # must be "none"; stop on anything else
 fastboot getvar all 2>&1 | findstr /i "is-logical partition-size:system partition-size:product"
@@ -607,7 +608,7 @@ back unless that specific partition is known to be damaged, and never onto a dif
 Project README and `tools/ota/README.md`; releases v2026.10.17, v2026.10.23, v2026.10.28,
 v2026.11.18, v2026.11.19, v2026.11.25 (image inspected 2026-11-30);
 discussions 36, 51, 52, 54, 81; issues 66, 76, 130, 134, 135, 136, 172, 200, 210, 254, 273, 298, 301, 303, 305, 306, 310, 311,
-315, 318; discussion 302; Microsoft "Recover Surface Duo if it won't start" and Microsoft Q&A
+315, 318, 321; discussions 36, 302; Microsoft "Recover Surface Duo if it won't start" and Microsoft Q&A
 5816582 (no public factory image for Duo 2);
 Microsoft Surface Duo 2 update history; Microsoft `surface-duo-oss-kernel.msm-5..4` branch
 `surfaceduo2/11/2023.501.541` (`drivers/firmware/surface/pen_charger.c`).
