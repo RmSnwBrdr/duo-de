@@ -331,12 +331,12 @@ Partitions are already laid out from the earlier install, so no deletes are need
    ```
    The listener only reads each notification's app icon and a per-app count; it does not read
    content and has no network code. Peek can be switched off in the DUO-DE settings.
-8. Gboard (GApps build): open Gboard's settings and turn off **Write in text fields**. Otherwise tapping a
-   text box shows a small handwriting toolbar instead of the keyboard, because the Duo's touch screen
-   reports pen support. The setting can reset after a reinstall or a clean flash. Turning it off also
-   stops pen handwriting from turning into text; drawing with the pen is unaffected. Alternatively,
-   Microsoft SwiftKey from the Play Store has been reported working on DUO-DE (upstream issue 99,
-   discussion 106).
+8. Optional, Gboard (GApps build): Gboard opens in pen handwriting mode when you tap a text box, because
+   the Duo's touch screen reports pen support. To get the traditional on-screen keyboard instead, open
+   Gboard's settings and turn off **Write in text fields**. The setting can reset after a reinstall or a
+   clean flash, and with it off, pen handwriting no longer turns into text (drawing with the pen is
+   unaffected). Microsoft SwiftKey from the Play Store is another option, reported working on DUO-DE
+   (upstream issue 99, discussion 106).
 
 ### 5.1 Known issues at v2026.11.25 you should expect
 
