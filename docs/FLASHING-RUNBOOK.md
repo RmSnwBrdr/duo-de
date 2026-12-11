@@ -265,9 +265,11 @@ no longer boots until `super` is restored (section 8.2 or 8.4).
 `snapshot-update-status` is `none`, and **both** slots hold a full stock set (`system`,
 `system_ext`, `product`, `vendor`, `odm` with `_a` and `_b`). The same two deletes for the current
 slot were enough: on slot `b`, deleting `product_b` and `system_ext_b` let `system_b` grow from
-1.2 to 4.07 GB and the flash succeeded. The other slot was left untouched as stock 12L. Before the
-first OTA on a Duo 1, check how the updater makes room in that slot, which still holds the stock
-partitions (not yet tested).
+1.2 to 4.07 GB and the flash succeeded. The other slot was left untouched as stock 12L. That does
+not affect OTA: the DUO-DE updater does not use the bootloader's A/B slots or `super` at all. It
+writes the new system to an image under `/data/gsi/phh` and boots it through a pointer in
+`/metadata/phh/img` (section 6), so the stock partitions in the other slot are never needed or
+touched.
 
 Flash and wipe:
 ```
