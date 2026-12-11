@@ -261,6 +261,14 @@ fastboot delete-logical-partition system_ext_b
 Confirm with the listing command above that both are gone before flashing. From this point stock
 no longer boots until `super` is restored (section 8.2 or 8.4).
 
+**Duo 1 layout** (checked on one unit with stock 2022.902.48, 2026-12-10): no `-cow` partitions,
+`snapshot-update-status` is `none`, and **both** slots hold a full stock set (`system`,
+`system_ext`, `product`, `vendor`, `odm` with `_a` and `_b`). The same two deletes for the current
+slot were enough: on slot `b`, deleting `product_b` and `system_ext_b` let `system_b` grow from
+1.2 to 4.07 GB and the flash succeeded. The other slot was left untouched as stock 12L. Before the
+first OTA on a Duo 1, check how the updater makes room in that slot, which still holds the stock
+partitions (not yet tested).
+
 Flash and wipe:
 ```
 fastboot flash system aosp-arm64-ab-gapps-16.0-20261125.img
@@ -373,14 +381,20 @@ Partitions are already laid out from the earlier install, so no deletes are need
 
 ### 5.2 Duo 1 specifics
 
-- The camera app is uninstalled on every boot by a first-boot script and the AOSP camera is no
-  longer in the image (fork issue 3, upstream issue 301). Until a fix ships, after each reboot:
-  ```
-  adb shell cmd package install-existing com.microsoft.surface.camera
-  ```
-- The camera lines above are still present in the v2026.11.25 image (`phh-on-data.sh` lines 50
-  and 55), so the workaround is still needed. A separate test build,
-  `v2026.11.09-test-surface-camera-fix`, exists for Duo 1 testers.
+- Surface Camera opens but shows a dark preview and never takes a picture (upstream issue 301,
+  open). Checked on a Duo 1 with v2026.11.25, 2026-12-10:
+  - The camera hardware works: **Pixel Camera** and **Open Camera** from the Play Store both take
+    photos and video. Use one of them until a fix ships.
+  - Not the cause: the app is installed and all its permissions are granted by default. The
+    `pm uninstall` lines for it in `phh-on-data.sh` never take effect, because that script runs at
+    `early-boot`, before the package manager starts. (An earlier version of this runbook, and fork
+    issue 3, said the app was uninstalled on every boot. That was wrong.)
+  - The cause: the app waits for the pane layout from the clean-room `PaneManager` (patch 0013)
+    before it opens the camera. On the Duo 1 it expects one pane when folded or three when spanned,
+    but 0013 returns two, so it stops with `ArrayIndexOutOfBoundsException` and never opens the
+    camera. Details and the expected format are in issue 301.
+  - The `v2026.11.09-test-surface-camera-fix` test build only changed permissions and did not fix
+    it (tester report in issue 301).
 - Screen lock does not engage when closing a Duo 1 (issue 305, open).
 - Play Store crashing the system on app install or update (issue 273) was fixed in v2026.10.28;
   do not use v2026.10.23 on a Duo 1.
@@ -519,8 +533,21 @@ doing anything else.
 
 Use this in addition to Microsoft's recovery image, or instead of it when the image cannot be
 downloaded. It copies the stock partitions off the phone before DUO-DE is flashed. The backup half
-has been run successfully on a Duo 2 (2026-11-30). **The restore half has not been run**; it is
-written down so that it exists before it is needed.
+has been run successfully on a Duo 2 (2026-11-30) and a Duo 1 (2026-12-10). **The restore half
+has not been run**; it is written down so that it exists before it is needed.
+
+**Duo 1 differences.** Use the Duo 1 image instead:
+https://github.com/WOA-Project/SurfaceDuo-Guides/raw/main/Files/surfaceduo1-headless.img
+(SHA-256 of the copy used: `eb7508c64e11e39d2add028017116ef864c175797bae0c40dbc393404ceea94b`).
+That recovery has no `/dev/block/by-name`; the names are under
+`/dev/block/platform/soc/1d84000.ufshc/by-name/`. Replace `/dev/block/by-name/` with that path in
+the commands below. List the layout first with
+`adb shell 'cat /sys/class/block/sd*/uevent'` (DEVNAME and PARTNAME lines). On the unit checked,
+`super`, `vbmeta_system_a` and `vbmeta_system_b` are on their own disk (`sdg1` to `sdg3`), `persist`
+is on `sda`, and `sdb` to `sdf` are the firmware and modem disks as on the Duo 2. Sizes there:
+`super` 15,032,385,536 bytes; `sde` 1,061,158,912; `persist` 33,554,432; `sdd` 29,360,128; `sdb` and
+`sdc` 20,971,520 each; `sdf` 8,388,608; `vbmeta_system_a` 65,536; `vbmeta_system_b` 4,083,712.
+About 16.2 GB in total.
 
 It relies on the WOA-Project's headless recovery image for the Duo 2 (TWRP-based, root ADB),
 started in memory with `fastboot boot`, which writes nothing to the phone:
